@@ -1,0 +1,87 @@
+name: Verify schtasks recipe
+on:
+  push:
+    branches: [verify/264-windows]
+permissions:
+  contents: read
+jobs:
+  schtasks:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - name: Install vefkit from the package, as a reader has it
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/pack"
+          npm pack --silent --ignore-scripts --pack-destination "$RUNNER_TEMP/pack"
+          npm install --global --no-audit --no-fund "$RUNNER_TEMP"/pack/*.tgz
+          npm prefix -g
+      - name: Put node and the npm folder on the user PATH, as the Node.js installer does
+        shell: pwsh
+        run: |
+          $npm = (npm prefix -g).Trim()
+          $node = Split-Path (Get-Command node).Source
+          $user = [Environment]::GetEnvironmentVariable('Path', 'User')
+          [Environment]::SetEnvironmentVariable('Path', "$npm;$node;$user", 'User')
+          whoami
+          cmd /c where vefkit
+      - name: Archive repo in the user folder, with a local remote
+        shell: bash
+        run: |
+          H=$(cygpath "$USERPROFILE")
+          git config --global user.name "Recipe Test"
+          git config --global user.email "recipe-test@example.invalid"
+          git config --global init.defaultBranch main
+          mkdir -p "$H/archive" "$H/notes"
+          git init -q --bare "$H/remote.git"
+          git -C "$H/archive" init -q
+          printf '{ "archive": { "sources": [{ "from": "~/notes", "to": "notes" }] } }\n' > "$H/archive/vefkit.config.json"
+          git -C "$H/archive" add vefkit.config.json
+          git -C "$H/archive" commit -q -m "archive: add the config"
+          git -C "$H/archive" remote add origin "$H/remote.git"
+          git -C "$H/archive" push -q -u origin main
+          echo "A note." > "$H/notes/a.md"
+      - name: Create the task with the command from docs/recipes.md
+        shell: bash
+        run: |
+          awk '$0 == "<!-- recipe:schtasks -->" { f = 1; next } f && /^```/ { if (i) exit; i = 1; next } f && i { print }' docs/recipes.md > "$RUNNER_TEMP/recipe.cmd"
+          cat "$RUNNER_TEMP/recipe.cmd"
+          [ "$(grep -c . "$RUNNER_TEMP/recipe.cmd")" = 1 ]
+          cmd //c "$(cygpath -w "$RUNNER_TEMP/recipe.cmd")"
+      - name: Run it once, clean source
+        shell: pwsh
+        run: |
+          schtasks /run /tn "vefkit archive"
+          for ($i = 0; $i -lt 36; $i++) { Start-Sleep 5; $q = schtasks /query /tn "vefkit archive" /v /fo list | Out-String; if ($q -match 'Status:\s+Ready' -and $q -notmatch 'Last Result:\s+267011') { break } }
+          schtasks /query /tn "vefkit archive" /v /fo list
+          Get-Content "$env:USERPROFILE\vefkit-archive.log"
+          git -C "$env:USERPROFILE\remote.git" log --oneline -3
+          git -C "$env:USERPROFILE\remote.git" log -1 --stat
+      - name: Run it again with a fake token in a note
+        shell: bash
+        run: |
+          H=$(cygpath "$USERPROFILE")
+          T="gh""p_$(printf 'aB3dE5gH7jK9%.0s' 1 2 3)"
+          echo "token: $T" > "$H/notes/b.md"
+          git -C "$H/remote.git" rev-parse HEAD > "$RUNNER_TEMP/before"
+      - name: Second run must be blocked
+        shell: pwsh
+        run: |
+          schtasks /run /tn "vefkit archive"
+          for ($i = 0; $i -lt 36; $i++) { Start-Sleep 5; $q = schtasks /query /tn "vefkit archive" /v /fo list | Out-String; if ($q -match 'Status:\s+Ready') { break } }
+          schtasks /query /tn "vefkit archive" /v /fo list
+          Get-Content "$env:USERPROFILE\vefkit-archive.log"
+          git -C "$env:USERPROFILE\remote.git" log --oneline -3
+          "before: " + (Get-Content "$env:RUNNER_TEMP\before")
+      - name: Delete the task
+        shell: pwsh
+        run: |
+          schtasks /delete /tn "vefkit archive" /f
