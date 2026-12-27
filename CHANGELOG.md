@@ -159,6 +159,9 @@ release notes can credit its author.
   deep: the files past the limit are not loaded) and `mcp/deprecated-transport`
   (`"type": "sse"` in `.mcp.json`; Claude Code documents SSE as deprecated in
   favour of HTTP).
+- A guide to run `vefkit scan` and `vefkit lint` in GitLab CI, with the
+  report kept as a job artifact (`docs/guides/run-in-gitlab-ci.md`). By
+  @mahabub407 in #283.
 
 ### Changed
 

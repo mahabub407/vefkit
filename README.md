@@ -1531,7 +1531,9 @@ file, the line and the rule, never the value. See
 **Can I use it with a private repo, GitLab or Gitea?**
 Yes. The archive is an ordinary git repo and `--push` is a plain `git push` to
 whatever remote you set, with your existing git credentials. Keep that remote
-private: see [Keep your archive private](#keep-your-archive-private).
+private: see [Keep your archive private](#keep-your-archive-private). To run
+`vefkit scan` and `vefkit lint` in GitLab CI, copy the job from
+[Run vefkit in GitLab CI](docs/guides/run-in-gitlab-ci.md).
 
 **Why are `.jsonl` transcripts skipped, and how do I include them?**
 Raw transcripts hold everything a tool printed, grow git history fast and can
