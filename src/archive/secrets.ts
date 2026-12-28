@@ -239,10 +239,47 @@ export const SECRET_RULES: readonly SecretRule[] = [
     rotate: "https://grafana.com/docs/grafana/latest/administration/service-accounts/",
   },
   {
+    // rubygems.org generates the key as "rubygems_" and SecureRandom.hex(24): 48 lowercase hex characters.
+    id: "rubygems-key",
+    description: "RubyGems.org API key",
+    regex: /\brubygems_[0-9a-f]{48}\b/g,
+    previewPrefix: "rubygems_",
+    rotate: "https://rubygems.org/profile/api_keys",
+  },
+  {
+    // Doppler documents seven kinds (ct, pt, st, sa, said, scim and audit) with a
+    // 40-44 character alphanumeric body; a service token may carry a config name
+    // (2-35 of a-z, 0-9, - and _) and a dot after the prefix:
+    // https://docs.doppler.com/reference/auth-token-formats
+    id: "doppler-token",
+    description: "Doppler token",
+    regex: /\bdp\.(?:(?:ct|pt|said|scim|audit|sa)\.|st\.(?:[a-z0-9_-]{2,35}\.)?)[A-Za-z0-9]{40,44}\b/g,
+    previewPrefix: "dp.",
+    rotate: "https://docs.doppler.com/docs/service-tokens",
+  },
+  {
+    // `cio` and 32 letters and digits with no separator, as crates.io builds
+    // it. The fixed length matters: the bare prefix also starts ordinary words.
+    id: "crates-io-token",
+    description: "crates.io API token",
+    regex: /\bcio[A-Za-z0-9]{32}\b/g,
+    previewPrefix: "cio",
+    rotate: "https://crates.io/settings/tokens",
+  },
+  {
     id: "digitalocean-token",
     description: "DigitalOcean access token",
     regex: /\b(?:dop|doo|dor)_v1_[0-9a-f]{64}\b/g,
     rotate: "https://cloud.digitalocean.com/account/api/tokens",
+  },
+  {
+    // An age X25519 identity: `AGE-SECRET-KEY-1` and 58 characters of the
+    // upper-case Bech32 alphabet. No rotate link: a key is replaced with
+    // age-keygen, there is no page to revoke it.
+    id: "age-secret-key",
+    description: "age secret key",
+    regex: /\bAGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}\b/g,
+    previewPrefix: "AGE-SECRET-KEY-1",
   },
   {
     // `curl -u user:password` and `--user user:password`. A lone user name
